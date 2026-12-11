@@ -1,0 +1,634 @@
+{
+  "app": "Command Center",
+  "paths": {
+    "web": [
+      "./"
+    ]
+  },
+  "features": [
+    {
+      "id": "landing-page",
+      "what": "A page at aicommandcenter.dev that explains Command Center: the problem, how it works, the features and where it is going",
+      "web": {
+        "state": "has",
+        "how": "aicommandcenter.dev"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "landing-videos",
+      "what": "A video series on the landing page, eight episodes",
+      "web": {
+        "state": "has",
+        "how": "Landing page: Learn"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "landing-session-stories",
+      "what": "Session stories on the landing page, five at a time, with Show more",
+      "web": {
+        "state": "has",
+        "how": "Landing page: Stories"
+      },
+      "service": "app-only",
+      "note": "Bug found 2026-12-11: the page reads command-center/public/session-stories without signing in and the database answers 401, so it always says 'Stories coming soon'"
+    },
+    {
+      "id": "landing-live-counts",
+      "what": "Counts of sessions, ideas, concepts and deliverables under the landing page's headline",
+      "web": {
+        "state": "has",
+        "how": "Landing page: under the headline"
+      },
+      "service": "app-only",
+      "note": "Bug found 2026-12-11: command-center/public/stats answers 401 and nothing writes it, so the counts never show"
+    },
+    {
+      "id": "landing-share-your-story",
+      "what": "A form on the landing page to share your experience with Command Center (name and up to 2,000 characters)",
+      "web": {
+        "state": "has",
+        "how": "Landing page: Community"
+      },
+      "service": "proposed:testimonials",
+      "note": "Likely broken, found 2026-12-11: it posts to command-center/public/stories without signing in, and the same path answers 401 to reads; not tested with a real post"
+    },
+    {
+      "id": "landing-share-button",
+      "what": "A share button: the phone's share sheet, or copies the link",
+      "web": {
+        "state": "has",
+        "how": "Landing page: round button, bottom corner"
+      },
+      "service": "app-only",
+      "uses": [
+        "share",
+        "copy"
+      ]
+    },
+    {
+      "id": "landing-launch-button",
+      "what": "A launch button that opens Claude, or the setup guide the first time",
+      "web": {
+        "state": "has",
+        "how": "Landing page: round hex button, bottom corner"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "legal-pages",
+      "what": "Privacy, terms and acceptable use pages",
+      "web": {
+        "state": "has",
+        "how": "Landing page footer"
+      },
+      "service": "privacy-terms"
+    },
+    {
+      "id": "google-sign-in",
+      "what": "Sign in with Google",
+      "web": {
+        "state": "has",
+        "how": "aicommandcenter.dev/app"
+      },
+      "service": "sign-in"
+    },
+    {
+      "id": "sign-out",
+      "what": "Sign out",
+      "web": {
+        "state": "has",
+        "how": "App header"
+      },
+      "service": "sign-in"
+    },
+    {
+      "id": "setup-guide",
+      "what": "A setup guide for new people: what Command Center is, how it works, the four kinds of concept, sessions, modes and lenses, and how a job goes from Chat to Code",
+      "web": {
+        "state": "has",
+        "how": "aicommandcenter.dev/app?setup"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "setup-connect-github",
+      "what": "Connect GitHub during setup, by signing in with GitHub or pasting a token with its expiry date",
+      "web": {
+        "state": "has",
+        "how": "Setup guide: Connect GitHub"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "setup-connect-mcp",
+      "what": "Step-by-step help to add Command Center as a connector in Claude Chat, Code, Cowork, PowerPoint and Excel, with the server's address to copy",
+      "web": {
+        "state": "has",
+        "how": "Setup guide: Connect the MCP Server"
+      },
+      "service": "app-only",
+      "uses": [
+        "copy"
+      ]
+    },
+    {
+      "id": "initialize-claude",
+      "what": "Initialize Claude: one prompt that writes Command Center's lines into Claude's memory; safe to run again",
+      "web": {
+        "state": "has",
+        "how": "Setup guide: Initialize Claude; through Claude: session init"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "setup-preview",
+      "what": "Open the setup guide again from the app's header",
+      "web": {
+        "state": "has",
+        "how": "App header"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "github-token-warning",
+      "what": "A warning when the GitHub token expires within 14 days, or has expired",
+      "web": {
+        "state": "has",
+        "how": "App header"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "connection-status",
+      "what": "The header shows whether GitHub and Firebase are connected, the sync state and how many repositories it sees",
+      "web": {
+        "state": "has",
+        "how": "App header"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "projects",
+      "what": "Projects as cards, each with its apps",
+      "web": {
+        "state": "has",
+        "how": "Projects tab"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "project-apps",
+      "what": "A project's apps, with version and how many open questions each has",
+      "web": {
+        "state": "has",
+        "how": "Projects tab: a project"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "app-ideas",
+      "what": "An app's ideas, with status, description and open questions",
+      "web": {
+        "state": "has",
+        "how": "Projects tab: an app"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "idea-concepts",
+      "what": "An idea's concepts (decisions, rules, constraints and open questions), with type, status, tags and age",
+      "web": {
+        "state": "has",
+        "how": "Projects tab: an idea"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "idea-status",
+      "what": "Change an idea's status (active, graduated, archived) or archive it",
+      "web": {
+        "state": "has",
+        "how": "Projects tab: an idea"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "idea-history",
+      "what": "An idea's sessions and jobs",
+      "web": {
+        "state": "has",
+        "how": "Projects tab: an idea"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "sessions",
+      "what": "Sessions, with each one's goal, summary, closing summary, lens and context",
+      "web": {
+        "state": "has",
+        "how": "Sessions tab"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "jobs",
+      "what": "Jobs, with each one's instructions, summary, files changed, lines and tests",
+      "web": {
+        "state": "has",
+        "how": "Jobs tab"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "list-filters",
+      "what": "Search and filter concepts, sessions and jobs (by app, status, type and mode)",
+      "web": {
+        "state": "has",
+        "how": "Projects, Sessions and Jobs tabs"
+      },
+      "service": "find"
+    },
+    {
+      "id": "settings-your-name",
+      "what": "Your name, so records show who made them",
+      "web": {
+        "state": "has",
+        "how": "Settings: Deploy Management"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "settings-firebase-sync",
+      "what": "Firebase sync: status, data size and breakdown, push or pull everything, clear Command Center's data in Firebase",
+      "web": {
+        "state": "has",
+        "how": "Settings: Deploy Management"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "settings-ai-engines",
+      "what": "Choose a default AI engine, compare engines' cost and context, and see which engine is suggested for each kind of session",
+      "web": {
+        "state": "has",
+        "how": "Settings: Deploy Management"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "settings-local-storage",
+      "what": "See what the browser keeps for Command Center and prune what can go",
+      "web": {
+        "state": "has",
+        "how": "Settings: Deploy Management"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "settings-reset",
+      "what": "Reset app mappings or clear everything the browser keeps",
+      "web": {
+        "state": "has",
+        "how": "Settings: Deploy Management"
+      },
+      "service": "app-only",
+      "note": "Bug found 2026-12-11: Clear All Data runs localStorage.clear() with no confirmation, which also deletes the GitHub token, Firebase service account and registrar keys kept only in this browser"
+    },
+    {
+      "id": "settings-domains",
+      "what": "Domains: every domain at Porkbun and GoDaddy, their DNS records (add and delete), nameservers, and wiring a domain to GitHub Pages or Firebase Hosting",
+      "web": {
+        "state": "has",
+        "how": "Settings: Infrastructure"
+      },
+      "service": "online"
+    },
+    {
+      "id": "settings-authorized-domains",
+      "what": "Add or remove the domains allowed to use Firebase sign-in",
+      "web": {
+        "state": "has",
+        "how": "Settings: Infrastructure"
+      },
+      "service": "sign-in"
+    },
+    {
+      "id": "settings-credentials",
+      "what": "Keep keys in the browser: GitHub token, Anthropic API key, Firebase service account (with a connection test), Porkbun and GoDaddy keys (with a test)",
+      "web": {
+        "state": "has",
+        "how": "Settings: Credentials"
+      },
+      "service": "keys"
+    },
+    {
+      "id": "mcp-connect",
+      "what": "Connect Claude to Command Center as a connector, signing in with Google",
+      "web": {
+        "state": "has",
+        "how": "Claude: Settings, Connectors"
+      },
+      "service": "sign-in"
+    },
+    {
+      "id": "mcp-bootstrap",
+      "what": "Start a Claude session with one call that loads the active session, idea, jobs, messages and signals",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: session bootstrap"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-context-health",
+      "what": "Every reply says how big it was and how full the session's context is getting",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: every tool"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-profile",
+      "what": "Preferences and profile, such as presentation mode and whether to show the tutorial",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: session preferences, profile"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-apps",
+      "what": "Register apps and change or archive them",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: app"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-ideas",
+      "what": "Create, change, link to an app and archive ideas",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: idea"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-idea-ranking",
+      "what": "Rank ideas by how ready they are to build, and check an app's ideas for problems",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: idea list_ranked, triage"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-concepts",
+      "what": "Record concepts and move them along: open question to decision to rule, replace, resolve, mark built, move to another idea",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: concept"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-current-truth",
+      "what": "An app's current truth: all active concepts, grouped by type",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: list_concepts, get_active_concepts"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-concept-evidence",
+      "what": "Link a concept to research findings and see whether that research changed since",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: concept add_knowledge_ref, check_evidence_drift"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-sessions",
+      "what": "Track ideation sessions: start, log what happened, finish with a summary and what to do next",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: session"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-jobs",
+      "what": "Hand work from Chat to Code as a job: draft it, Code claims it, flags concerns, Chat revises or approves, Code finishes with results",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: job"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-messages",
+      "what": "Messages between Claude surfaces: send, check for new ones, acknowledge",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: document send, receive, ack"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-documents",
+      "what": "Queue documents for another surface, and deliver one into a GitHub repository",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: document"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-session-story",
+      "what": "Publish a session's story to the landing page",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: document push, type session-story"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-claude-md",
+      "what": "Write an app's CLAUDE.md from its active concepts, and send it to Code",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: generate_claude_md"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-repo-file",
+      "what": "Read a file from a GitHub repository",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: repo_file"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-skills",
+      "what": "List, read, add and change the skills Claude follows",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: skill"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-surfaces",
+      "what": "A list of AI surfaces and what each can do",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: surface_registry"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-knowledge-search",
+      "what": "Search the research corpus by question, and see the searches it couldn't answer and how much of it gets read",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: search_knowledge_base, knowledge_tree search, list_misses, stats"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-knowledge-trees",
+      "what": "Organize research into forests and trees, with open gaps and one-line summaries",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: knowledge_tree"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "mcp-knowledge-nodes",
+      "what": "Record research findings with sources, trust and links between findings; mark them checked again",
+      "web": {
+        "state": "has",
+        "how": "Through Claude, Command Center's MCP tools: knowledge_node"
+      },
+      "service": "app-only"
+    },
+    {
+      "id": "domain-standup",
+      "what": "Stand up a domain in one command, for a Cloudflare Worker or GitHub Pages, and see its status on one screen",
+      "web": {
+        "state": "has",
+        "how": "node tools/domain.mjs status | standup"
+      },
+      "service": "online",
+      "note": "Bug reported by ServiceHouse 2026-12-03 and still in the code: tools/porkbun.mjs reads the Porkbun keys from Secret Manager in mast-platform-prod, which hibernation emptied, so standup stops with 'No Porkbun credentials'"
+    },
+    {
+      "id": "porkbun-commands",
+      "what": "Registrar commands without a browser: check the keys, list domains, nameservers and DNS",
+      "web": {
+        "state": "has",
+        "how": "node tools/porkbun.mjs"
+      },
+      "service": "online"
+    },
+    {
+      "id": "team-workspace",
+      "what": "Share the workspace with others: invite by email as editor or viewer, see the team, remove someone",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "invites",
+      "need": "Only one person can see and use a Command Center workspace; there's no way to let a collaborator in",
+      "asked": {
+        "by": "session",
+        "why": "A build session built a Team section and left it switched off, marked Coming Soon, in Settings; ARCHITECTURE.md SEC-5 says its database rule must be fixed first",
+        "date": "2026-02-27"
+      },
+      "when": "later"
+    },
+    {
+      "id": "domain-zone-create",
+      "what": "Create the Cloudflare zone from domain.mjs, so standing up a domain needs no dashboard step",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "online",
+      "need": "Standing up a domain stops halfway for a manual step in Cloudflare's dashboard, and it's easy to pick the wrong account",
+      "asked": {
+        "by": "session",
+        "why": "tools/README.md: 'To automate this step someday', needing a token that can create zones",
+        "date": "2026-09-03"
+      },
+      "when": "later"
+    },
+    {
+      "id": "launch-your-surface",
+      "what": "The launch button opens the Claude surface you use, from the surface list",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "app-only",
+      "need": "The launch button always opens claude.ai, even for someone who works in Claude Code or Cowork",
+      "asked": {
+        "by": "session",
+        "why": "SYSTEM-CONTEXT.md lists 'Landing page smart-launch does not yet read launchUrl from registry' as not yet wired",
+        "date": "2026-03-01"
+      },
+      "when": "later"
+    },
+    {
+      "id": "other-ai-engines",
+      "what": "Connect AI tools other than Claude (Cursor, Windsurf, Gemini, Copilot, ChatGPT, Grok) to the same workspace",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "app-only",
+      "need": "Someone who also uses other AI tools has to explain their decisions and rules again in each one",
+      "asked": {
+        "by": "session",
+        "why": "Promised on the landing page under Vision, 'Tomorrow'",
+        "date": "2026-02-28"
+      },
+      "when": "later"
+    },
+    {
+      "id": "task-router",
+      "what": "Suggest the best AI tool for each task, from the person's subscriptions and how they use them",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "app-only",
+      "need": "People don't know which of their AI tools is best for a given task",
+      "asked": {
+        "by": "session",
+        "why": "Promised on the landing page under Vision, 'Lifecycle Intelligence'",
+        "date": "2026-02-28"
+      },
+      "when": "later"
+    },
+    {
+      "id": "maker-checker",
+      "what": "One AI tool checks another's work before it reaches the code",
+      "web": {
+        "state": "wanted"
+      },
+      "service": "app-only",
+      "need": "One AI's confident mistake goes unchecked until it's in the code",
+      "asked": {
+        "by": "session",
+        "why": "Promised on the landing page under Vision, 'Maker / Checker'",
+        "date": "2026-02-28"
+      },
+      "when": "later"
+    }
+  ]
+}
