@@ -1,5 +1,6 @@
 import admin from "firebase-admin";
 import { readFileSync } from "fs";
+import { assertKey as k } from "./path-keys.js";
 
 let app: admin.app.App;
 let db: admin.database.Database;
@@ -42,128 +43,128 @@ export function getUid(): string {
 
 // Firebase RTDB references matching CC's path structure
 export function getConceptsRef(uid: string) {
-  return db.ref(`command-center/${uid}/concepts`);
+  return db.ref(`command-center/${k(uid, "uid")}/concepts`);
 }
 
 export function getIdeasRef(uid: string) {
-  return db.ref(`command-center/${uid}/ideas`);
+  return db.ref(`command-center/${k(uid, "uid")}/ideas`);
 }
 
 export function getAppIdeasRef(uid: string, appId: string) {
-  return db.ref(`command-center/${uid}/appIdeas/${appId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/appIdeas/${k(appId, "appId")}`);
 }
 
 export function getSessionsRef(uid: string) {
-  return db.ref(`command-center/${uid}/sessions`);
+  return db.ref(`command-center/${k(uid, "uid")}/sessions`);
 }
 
 export function getSessionRef(uid: string, sessionId: string) {
-  return db.ref(`command-center/${uid}/sessions/${sessionId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/sessions/${k(sessionId, "sessionId")}`);
 }
 
 export function getJobsRef(uid: string) {
-  return db.ref(`command-center/${uid}/jobs`);
+  return db.ref(`command-center/${k(uid, "uid")}/jobs`);
 }
 
 export function getJobRef(uid: string, jobId: string) {
-  return db.ref(`command-center/${uid}/jobs/${jobId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/jobs/${k(jobId, "jobId")}`);
 }
 
 // Config is per-user — contains apps and projects scoped to each user.
 // v8.70.9: Changed from shared path to UID-scoped path to prevent data leaks
 // between users. The old shared path `command-center/config` must not be used.
 export function getConfigRef(uid: string) {
-  return db.ref(`command-center/${uid}/config`);
+  return db.ref(`command-center/${k(uid, "uid")}/config`);
 }
 
 export function getClaudeMdRef(uid: string, appId: string) {
-  return db.ref(`command-center/${uid}/claudeMd/${appId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/claudeMd/${k(appId, "appId")}`);
 }
 
 export function getDocumentsRef(uid: string) {
-  return db.ref(`command-center/${uid}/documents`);
+  return db.ref(`command-center/${k(uid, "uid")}/documents`);
 }
 
 export function getDocumentRef(uid: string, docId: string) {
-  return db.ref(`command-center/${uid}/documents/${docId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/documents/${k(docId, "docId")}`);
 }
 
 export function getPreferencesRef(uid: string) {
-  return db.ref(`command-center/${uid}/preferences`);
+  return db.ref(`command-center/${k(uid, "uid")}/preferences`);
 }
 
 export function getIdeaRef(uid: string, ideaId: string) {
-  return db.ref(`command-center/${uid}/ideas/${ideaId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/ideas/${k(ideaId, "ideaId")}`);
 }
 
 export function getConceptRef(uid: string, conceptId: string) {
-  return db.ref(`command-center/${uid}/concepts/${conceptId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/concepts/${k(conceptId, "conceptId")}`);
 }
 
 export function getProfileRef(uid: string) {
-  return db.ref(`command-center/${uid}/profile`);
+  return db.ref(`command-center/${k(uid, "uid")}/profile`);
 }
 
 export function getAttentionQueueRef(uid: string) {
-  return db.ref(`command-center/${uid}/attentionQueue`);
+  return db.ref(`command-center/${k(uid, "uid")}/attentionQueue`);
 }
 
 // ─── Signal refs (signal registry for _signals piggybacking) ───
 export function getSignalsRef(uid: string) {
-  return db.ref(`command-center/${uid}/signals`);
+  return db.ref(`command-center/${k(uid, "uid")}/signals`);
 }
 
 export function getSignalRef(uid: string, codeName: string) {
-  return db.ref(`command-center/${uid}/signals/${codeName}`);
+  return db.ref(`command-center/${k(uid, "uid")}/signals/${k(codeName, "codeName")}`);
 }
 
 // ─── Skill refs (Firebase-backed skill storage) ───
 export function getSkillsRef(uid: string) {
-  return db.ref(`command-center/${uid}/skills`);
+  return db.ref(`command-center/${k(uid, "uid")}/skills`);
 }
 
 export function getSkillRef(uid: string, skillName: string) {
-  return db.ref(`command-center/${uid}/skills/${skillName}`);
+  return db.ref(`command-center/${k(uid, "uid")}/skills/${k(skillName, "skillName")}`);
 }
 
 // ─── Knowledge Tree refs ───
 export function getForestsRef(uid: string) {
-  return db.ref(`command-center/${uid}/knowledge/forests`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/forests`);
 }
 
 export function getForestRef(uid: string, forestId: string) {
-  return db.ref(`command-center/${uid}/knowledge/forests/${forestId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/forests/${k(forestId, "forestId")}`);
 }
 
 export function getTreesRef(uid: string) {
-  return db.ref(`command-center/${uid}/knowledge/trees`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/trees`);
 }
 
 export function getTreeRef(uid: string, treeId: string) {
-  return db.ref(`command-center/${uid}/knowledge/trees/${treeId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/trees/${k(treeId, "treeId")}`);
 }
 
 export function getTreeIndexRef(uid: string, treeId: string) {
-  return db.ref(`command-center/${uid}/knowledge/trees/${treeId}/index`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/trees/${k(treeId, "treeId")}/index`);
 }
 
 export function getNodesRef(uid: string) {
-  return db.ref(`command-center/${uid}/knowledge/nodes`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/nodes`);
 }
 
 // Zero-result searches. A retrieval miss produces no error — the session just
 // re-researches — so misses are recorded here to make them reviewable.
 export function getSearchMissesRef(uid: string) {
-  return db.ref(`command-center/${uid}/knowledge/searchMisses`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/searchMisses`);
 }
 
 // Cached global routing table (all trees, including those in no forest).
 export function getGlobalSummaryRef(uid: string) {
-  return db.ref(`command-center/${uid}/knowledge/globalSummary`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/globalSummary`);
 }
 
 export function getNodeContentRef(uid: string, nodeId: string) {
-  return db.ref(`command-center/${uid}/knowledge/nodes/${nodeId}`);
+  return db.ref(`command-center/${k(uid, "uid")}/knowledge/nodes/${k(nodeId, "nodeId")}`);
 }
 
 // Atomic counter increment. Usage instrumentation is written from concurrent sessions, so
@@ -183,7 +184,7 @@ export function getOAuthClientsRef() {
 }
 
 export function getOAuthClientRef(clientId: string) {
-  return db.ref(`command-center/system/oauth/clients/${clientId}`);
+  return db.ref(`command-center/system/oauth/clients/${k(clientId, "clientId")}`);
 }
 
 export function getTokenIndexRef() {
@@ -191,7 +192,7 @@ export function getTokenIndexRef() {
 }
 
 export function getTokenIndexEntryRef(tokenHash: string) {
-  return db.ref(`command-center/system/oauth/tokenIndex/${tokenHash}`);
+  return db.ref(`command-center/system/oauth/tokenIndex/${k(tokenHash, "tokenHash")}`);
 }
 
 export function getAuditLogRef() {
@@ -199,11 +200,11 @@ export function getAuditLogRef() {
 }
 
 export function getUserTokensRef(uid: string) {
-  return db.ref(`command-center/${uid}/oauth/tokens`);
+  return db.ref(`command-center/${k(uid, "uid")}/oauth/tokens`);
 }
 
 export function getUserTokenRef(uid: string, tokenHash: string) {
-  return db.ref(`command-center/${uid}/oauth/tokens/${tokenHash}`);
+  return db.ref(`command-center/${k(uid, "uid")}/oauth/tokens/${k(tokenHash, "tokenHash")}`);
 }
 
 // ─── Refresh Token refs (system-wide + per-user) ───
@@ -212,15 +213,15 @@ export function getRefreshTokenIndexRef() {
 }
 
 export function getRefreshTokenIndexEntryRef(tokenHash: string) {
-  return db.ref(`command-center/system/oauth/refreshTokenIndex/${tokenHash}`);
+  return db.ref(`command-center/system/oauth/refreshTokenIndex/${k(tokenHash, "tokenHash")}`);
 }
 
 export function getUserRefreshTokensRef(uid: string) {
-  return db.ref(`command-center/${uid}/oauth/refreshTokens`);
+  return db.ref(`command-center/${k(uid, "uid")}/oauth/refreshTokens`);
 }
 
 export function getUserRefreshTokenRef(uid: string, tokenHash: string) {
-  return db.ref(`command-center/${uid}/oauth/refreshTokens/${tokenHash}`);
+  return db.ref(`command-center/${k(uid, "uid")}/oauth/refreshTokens/${k(tokenHash, "tokenHash")}`);
 }
 
 export function getDb(): admin.database.Database {
