@@ -20,7 +20,7 @@
 | Knowledge Tree System | Evidence Engine: forests, trees, nodes, concept pointers | 2.5K |
 | Idea Health System | Staleness matrix, triage flags, health computation integration | 1.5K |
 | Cost Architecture | Firebase billing, guardrails, incident history | 1.5K |
-| CC Cloud Functions | domainProxy, documentCleanup, Game Shelf note | 0.7K |
+| CC Cloud Functions | documentCleanup, Game Shelf note | 0.7K |
 | Repositories | GitHub repos (public/private) | 0.4K |
 | Styling | Tailwind, dark theme, no build system | 0.2K |
 | Known Issues | Open bugs and accepted limitations | 0.5K |
@@ -70,7 +70,7 @@ cd mcp-server && bash deploy.sh --prod   # deploys to cc-mcp-server (confirmatio
 # Workflow: edit rules in gs-active, copy to gameshelf-functions, deploy from there
 
 # Firebase Functions (CC only — MUST target specific functions, Game Shelf deployed separately)
-cd /Users/davidstewart/Developer/gameshelf-functions && firebase deploy --only functions:domainProxy,functions:documentCleanup --project word-boxing
+cd /Users/davidstewart/Developer/gameshelf-functions && firebase deploy --only functions:documentCleanup --project word-boxing
 
 # Firebase RTDB Rules
 cd /Users/davidstewart/Developer/gameshelf-functions && firebase deploy --only database --project word-boxing
@@ -80,7 +80,7 @@ cd /Users/davidstewart/Developer/gameshelf-functions && firebase deploy --only d
 
 1. **All `.on('value')` listeners MUST use `limitToLast(N)`** — unbounded listeners caused a $17/day billing crisis in Feb 2026
 2. **Never create polling scripts for `document(receive)`** — use MCP tools instead. See SYSTEM-CONTEXT.md Section 17.
-3. **`domainProxy` requires Firebase Auth token** — all 3 call sites in index.html pass Bearer token via `Authorization` header
+3. **`domainProxy` is retired** (2026-12-23, security finding A14) — the function is deleted and CC's Domains panel is gone. Domain work goes through `tools/domain.mjs`. Do not bring a registrar relay back.
 4. **Deploy Firebase Functions with `--only functions:NAME`** — bare `--only functions` will try to delete 22 Game Shelf functions
 5. **MCP server deploys go to test first** — `bash deploy.sh` defaults to test. Only promote to prod (`bash deploy.sh --prod`) after verifying on test.
 
@@ -144,7 +144,7 @@ CC is the data and persistence layer. Claude is the reasoning and decision layer
 │                                                                          │
 │  ┌──────────────────────────────────────────┐                           │
 │  │  Firebase Cloud Functions (word-boxing)    │                           │
-│  │  CC: domainProxy, documentCleanup         │                           │
+│  │  CC: documentCleanup                      │                           │
 │  │  Game Shelf: 22 functions (separate repo) │                           │
 │  └──────────────────────────────────────────┘                           │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -166,7 +166,6 @@ CC is the data and persistence layer. Claude is the reasoning and decision layer
 | CC Browser App | Firebase Auth (Google Sign-In) | Client-side popup → Firebase UID |
 | Claude.ai (Chat) | OAuth 2.1 with PKCE | `/register` → `/authorize` → Google Sign-In or CC API Key → `/token` |
 | Claude Code (CLI) | CC API Key | `cc_{uid}_{secret}` validated against SHA-256 hash in Firebase RTDB |
-| domainProxy | Firebase ID Token | CC browser passes Bearer token in `Authorization` header |
 
 **OAuth token persistence:** OAuth tokens are stored in Firebase RTDB under `command-center/oauth-tokens/` with SHA-256 hashed keys. Tokens survive Cloud Run cold starts and redeployments — Claude.ai users no longer need to reconnect after prod deploys.
 
@@ -182,8 +181,7 @@ CC is the data and persistence layer. Claude is the reasoning and decision layer
 │   ├── <AppsView>                       App detail with Ideas tab
 │   │   └── <IdeasView>                  Idea management per app
 │   ├── <AppEditModal>                   Edit app definitions
-│   ├── <ProjectEditModal>              Create/edit/delete projects
-│   └── <DomainsView>                   Domain management (GoDaddy/Porkbun)
+│   └── <ProjectEditModal>              Create/edit/delete projects
 ├── <JobsView>                          Build job list + detail
 │   └── "Load older jobs" button         On-demand fetch via .once()
 ├── <SessionsView>                      Ideation session list + detail
@@ -248,7 +246,7 @@ These are persistent `.on('value')` subscriptions set up once at auth time. Each
           ▼           ▼           ▼
     CC Browser    MCP Server    Cloud Functions
     (listeners)   (reads/writes) (triggers/scheduled)
-    5 active      13 tools       domainProxy, documentCleanup
+    5 active      13 tools       documentCleanup
                   41 skills
 ```
 
@@ -285,7 +283,7 @@ These are persistent `.on('value')` subscriptions set up once at auth time. Each
 - **Source:** `session-bootstrap.ts` → `handleInit()`, `getMemoryLines()`, `getWriteInstructions()`
 
 ### Cloud Functions → Firebase
-- **domainProxy:** Authenticated CORS proxy for Porkbun/GoDaddy APIs (requires Firebase ID token)
+- **domainProxy:** retired 2026-12-23 (A14). A 2026-07-06 deploy from gameshelf-functions had replaced the authenticated version with an open relay.
 - **documentCleanup:** Daily 4am ET scheduled purge of delivered/failed docs older than 7 days
 
 ---
@@ -485,7 +483,6 @@ Source: `stewartdavidp-ship-it/firebase-functions` (private repo).
 
 | Function | Trigger | Purpose | Note |
 |----------|---------|---------|------|
-| `domainProxy` | HTTPS onRequest | CORS proxy for Porkbun/GoDaddy DNS APIs | Auth required (Firebase ID token), restricted CORS origins |
 | `documentCleanup` | Scheduled (4am ET daily) | Purge delivered/failed documents older than 7 days | Per-user error handling |
 
 Game Shelf functions (22 functions) are deployed from a separate codebase at `/Developer/gameshelf-functions/`. They share the `word-boxing` Firebase project but are not in the `firebase-functions` repo.
@@ -498,7 +495,7 @@ Game Shelf functions (22 functions) are deployed from a separate codebase at `/D
 |------|-----------|---------|
 | `stewartdavidp-ship-it/command-center` | Public | CC app (`index.html`), landing page (`landing-page.html`), MCP server source, ARCHITECTURE.md, CLAUDE.md |
 | `stewartdavidp-ship-it/command-center-test` | Public | GitHub Pages deploy target — root: landing page, `/app/`: CC admin app |
-| `stewartdavidp-ship-it/firebase-functions` | **Private** | domainProxy, documentCleanup, database.rules.json |
+| `stewartdavidp-ship-it/firebase-functions` | **Private** | documentCleanup, database.rules.json |
 
 ---
 
@@ -560,7 +557,7 @@ Game Shelf functions (22 functions) are deployed from a separate codebase at `/D
 | DEBT-11 | SA email redacted from browser console.log |
 | SEC-3 | SKIP_AUTH production guard added (process exits on Cloud Run) |
 | PERF-2 | Firebase rules version-controlled in `database.rules.json` |
-| Known-2 | domainProxy authenticated (Firebase ID token + restricted CORS) |
+| Known-2 | domainProxy authenticated (Firebase ID token + restricted CORS); regressed 2026-07-06, relay retired 2026-12-23 (A14) |
 | Known-3 | `documentCleanup` scheduled Cloud Function added (daily 4am ET) |
 
 </details>
