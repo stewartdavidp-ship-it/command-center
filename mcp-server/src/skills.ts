@@ -3413,7 +3413,7 @@ Then load specific sections via \`section="## Section Name"\`.
 ### Safety Rules (Do Not Violate)
 1. All \`.on('value')\` listeners MUST use \`limitToLast(N)\` — unbounded listeners caused $17/day billing crisis
 2. Never create polling scripts for \`document(receive)\` — use MCP tools inline
-3. \`domainProxy\` requires Firebase Auth token — all call sites pass Bearer token
+3. \`domainProxy\` is retired (A14) — never add a registrar relay back; domain work goes through tools/domain.mjs
 4. Deploy Firebase Functions with \`--only functions:NAME\` — bare \`--only functions\` deletes Game Shelf functions
 
 ### MCP Tools Available

@@ -1,5 +1,7 @@
 # CC Domain Manager: Integration Architecture
 
+> **RETIRED 2026-12-23 (security finding A14).** The `domainProxy` relay this design depends on is deleted, and CC's Domains panel is removed. Domain work goes through `tools/domain.mjs`. This document is kept as history only.
+
 ## What This Document Covers
 
 The specific integration points for adding automated domain provisioning to Command Center's app creation pipeline. This focuses on the domain-specific flow: searching for available domains, showing costs, purchasing, wiring DNS to GitHub Pages, and configuring the custom domain — all from within CC.
