@@ -337,17 +337,17 @@ export async function validateClientSecret(
 }
 
 async function cleanupOldClients(): Promise<void> {
-  const snapshot = await getOAuthClientsRef()
-    .orderByChild("created_at")
-    .once("value");
+  const snapshot = await getOAuthClientsRef().once("value");
   const data = snapshot.val();
   if (!data) return;
 
   const entries = Object.entries(data as Record<string, StoredOAuthClient>);
   if (entries.length <= MAX_CLIENTS) return;
 
-  // Sort oldest first, remove excess
-  entries.sort((a, b) => a[1].created_at - b[1].created_at);
+  // Least recently USED first, so a burst of new registrations cannot push out
+  // a client that is still signing someone in (last_used_at moves on every token).
+  const lastUsed = (c: StoredOAuthClient) => c.last_used_at || c.created_at || 0;
+  entries.sort((a, b) => lastUsed(a[1]) - lastUsed(b[1]));
   const toRemove = entries.slice(0, entries.length - MAX_CLIENTS);
 
   const updates: Record<string, null> = {};

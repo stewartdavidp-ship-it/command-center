@@ -17,9 +17,94 @@ import {
   revokeAllUserTokens,
   hashToken,
 } from "./store.js";
+import {
+  isAllowedRedirectUri,
+  isRegisteredRedirectUri,
+  extraAllowedRedirectUris,
+  scriptJson,
+  escapeHtml,
+  createRegistrationLimiter,
+} from "./redirect-policy.js";
 
-export function createOAuthRouter(baseUrl: string): Router {
+// The store and identity calls the router makes, so tests can run it without Firebase.
+export interface OAuthDeps {
+  registerClient: typeof registerClient;
+  getClient: typeof getClient;
+  validateClientSecret: typeof validateClientSecret;
+  createAuthCode: typeof createAuthCode;
+  consumeAuthCode: typeof consumeAuthCode;
+  createAccessToken: typeof createAccessToken;
+  createRefreshToken: typeof createRefreshToken;
+  validateRefreshToken: typeof validateRefreshToken;
+  rotateRefreshToken: typeof rotateRefreshToken;
+  validateApiKey: typeof validateApiKey;
+  verifyIdToken: (idToken: string) => Promise<{ uid: string }>;
+  allowRegistration: (now?: number) => boolean;
+  extraRedirectUris: readonly string[];
+}
+
+/** A request value as a string; arrays and objects from the query parser become "". */
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+const AUTH_METHODS = new Set(["none", "client_secret_post", "client_secret_basic"]);
+
+/** client_id / client_secret from an HTTP Basic header (client_secret_basic), if sent. */
+function basicClientCredentials(req: Request): { id?: string; secret?: string } {
+  const h = req.headers.authorization;
+  if (!h || !/^basic /i.test(h)) return {};
+  try {
+    const decoded = Buffer.from(h.slice(6).trim(), "base64").toString("utf8");
+    const i = decoded.indexOf(":");
+    if (i < 0) return {};
+    return {
+      id: decodeURIComponent(decoded.slice(0, i)),
+      secret: decodeURIComponent(decoded.slice(i + 1)),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function createOAuthRouter(baseUrl: string, overrides: Partial<OAuthDeps> = {}): Router {
   const router = Router();
+  const s: OAuthDeps = {
+    registerClient,
+    getClient,
+    validateClientSecret,
+    createAuthCode,
+    consumeAuthCode,
+    createAccessToken,
+    createRefreshToken,
+    validateRefreshToken,
+    rotateRefreshToken,
+    validateApiKey,
+    verifyIdToken: (t) => admin.auth().verifyIdToken(t),
+    allowRegistration: createRegistrationLimiter(),
+    extraRedirectUris: extraAllowedRedirectUris(),
+    ...overrides,
+  };
+
+  /**
+   * The checks every authorize step makes before it does anything:
+   * a known client, and a redirect address that the client registered AND
+   * that the server allows. On failure nothing is redirected anywhere.
+   */
+  async function checkAuthorizeRequest(clientId: unknown, redirectUri: unknown) {
+    if (typeof clientId !== "string" || !clientId) {
+      return { error: "invalid_client", error_description: "client_id required" } as const;
+    }
+    const client = await s.getClient(clientId);
+    if (!client) {
+      return { error: "invalid_client", error_description: "Unknown client" } as const;
+    }
+    if (!isRegisteredRedirectUri(client, redirectUri) || !isAllowedRedirectUri(redirectUri, s.extraRedirectUris)) {
+      return { error: "invalid_request", error_description: "redirect_uri is not registered for this client" } as const;
+    }
+    if (client.token_endpoint_auth_method === "none") {
+      return { client, publicClient: true } as const;
+    }
+    return { client, publicClient: false } as const;
+  }
 
   // OAuth Authorization Server Metadata (RFC 8414)
   router.get("/.well-known/oauth-authorization-server", (_req: Request, res: Response) => {
@@ -46,8 +131,37 @@ export function createOAuthRouter(baseUrl: string): Router {
 
   // Dynamic Client Registration (RFC 7591)
   router.post("/register", async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const uris = body.redirect_uris;
+    if (!Array.isArray(uris) || uris.length === 0 || uris.length > 10) {
+      res.status(400).json({ error: "invalid_redirect_uri", error_description: "redirect_uris must list 1 to 10 addresses" });
+      return;
+    }
+    const refused = uris.filter((u: unknown) => !isAllowedRedirectUri(u, s.extraRedirectUris));
+    if (refused.length > 0) {
+      res.status(400).json({
+        error: "invalid_redirect_uri",
+        error_description: "This server only signs in to Claude (claude.ai) or a local app on this computer",
+      });
+      return;
+    }
+    const method = body.token_endpoint_auth_method ?? "client_secret_post";
+    if (!AUTH_METHODS.has(method)) {
+      res.status(400).json({ error: "invalid_client_metadata", error_description: "Unsupported token_endpoint_auth_method" });
+      return;
+    }
+    if (!s.allowRegistration()) {
+      res.status(429).json({ error: "temporarily_unavailable", error_description: "Too many registrations; try again later" });
+      return;
+    }
     try {
-      const client = await registerClient(req.body);
+      const client = await s.registerClient({
+        client_name: typeof body.client_name === "string" ? body.client_name.slice(0, 100) : undefined,
+        redirect_uris: uris as string[],
+        grant_types: Array.isArray(body.grant_types) ? body.grant_types : undefined,
+        response_types: Array.isArray(body.response_types) ? body.response_types : undefined,
+        token_endpoint_auth_method: method,
+      });
       res.status(201).json({
         client_id: client.client_id,
         client_secret: client.client_secret,
@@ -79,11 +193,18 @@ export function createOAuthRouter(baseUrl: string): Router {
       return;
     }
 
-    const client = await getClient(client_id);
-    if (!client) {
-      res.status(400).json({ error: "invalid_client" });
+    const check = await checkAuthorizeRequest(client_id, redirect_uri);
+    if ("error" in check) {
+      // Never redirect on these: the address itself is what is in doubt.
+      res.status(400).json(check);
       return;
     }
+    if (check.publicClient && !code_challenge) {
+      res.status(400).json({ error: "invalid_request", error_description: "code_challenge required" });
+      return;
+    }
+    const clientName = escapeHtml(check.client.client_name || "An app");
+    const returnHost = escapeHtml(new URL(redirect_uri).host);
 
     const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || "word-boxing";
     const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY || "";
@@ -172,6 +293,7 @@ export function createOAuthRouter(baseUrl: string): Router {
   <div class="card">
     <h1>Connect to Command Center</h1>
     <p class="subtitle">Sign in with the same Google account you use in CC</p>
+    <p class="subtitle">${clientName} is asking to connect. After you sign in you go back to <strong>${returnHost}</strong>.</p>
 
     <button class="google-btn" id="googleBtn" onclick="signInWithGoogle()">
       <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
@@ -193,20 +315,20 @@ export function createOAuthRouter(baseUrl: string): Router {
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script>
-    const params = {
-      client_id: "${client_id}",
-      redirect_uri: "${redirect_uri}",
-      state: "${state || ""}",
-      code_challenge: "${code_challenge || ""}",
-      code_challenge_method: "${code_challenge_method || ""}"
-    };
+    const params = ${scriptJson({
+      client_id: str(client_id),
+      redirect_uri: str(redirect_uri),
+      state: str(state),
+      code_challenge: str(code_challenge),
+      code_challenge_method: str(code_challenge_method),
+    })};
 
     // Initialize Firebase client for Google Sign-In
-    firebase.initializeApp({
-      apiKey: "${firebaseApiKey}",
-      authDomain: "${firebaseProjectId}.firebaseapp.com",
-      projectId: "${firebaseProjectId}",
-    });
+    firebase.initializeApp(${scriptJson({
+      apiKey: firebaseApiKey,
+      authDomain: `${firebaseProjectId}.firebaseapp.com`,
+      projectId: firebaseProjectId,
+    })});
 
     async function signInWithGoogle() {
       const btn = document.getElementById('googleBtn');
@@ -303,28 +425,32 @@ export function createOAuthRouter(baseUrl: string): Router {
       return;
     }
 
-    const client = await getClient(client_id);
-    if (!client) {
-      res.status(400).json({ error: "invalid_client" });
+    const check = await checkAuthorizeRequest(client_id, redirect_uri);
+    if ("error" in check) {
+      res.status(400).json(check);
+      return;
+    }
+    if (check.publicClient && !code_challenge) {
+      res.status(400).json({ error: "invalid_request", error_description: "code_challenge required" });
       return;
     }
 
     try {
       // Verify the Firebase ID token and extract the UID
-      const decodedToken = await admin.auth().verifyIdToken(id_token);
+      const decodedToken = await s.verifyIdToken(id_token);
       const firebaseUid = decodedToken.uid;
 
-      const code = createAuthCode(
+      const code = s.createAuthCode(
         client_id,
         redirect_uri,
         firebaseUid,
-        code_challenge || undefined,
-        code_challenge_method || undefined
+        str(code_challenge) || undefined,
+        str(code_challenge_method) || undefined
       );
 
       const redirectUrl = new URL(redirect_uri);
       redirectUrl.searchParams.set("code", code);
-      if (state) redirectUrl.searchParams.set("state", state);
+      if (str(state)) redirectUrl.searchParams.set("state", str(state));
 
       res.json({ redirect: redirectUrl.toString() });
     } catch (err: any) {
@@ -344,15 +470,19 @@ export function createOAuthRouter(baseUrl: string): Router {
       return;
     }
 
-    const client = await getClient(client_id);
-    if (!client) {
-      res.status(400).json({ error: "invalid_client" });
+    const check = await checkAuthorizeRequest(client_id, redirect_uri);
+    if ("error" in check) {
+      res.status(400).json(check);
+      return;
+    }
+    if (check.publicClient && !code_challenge) {
+      res.status(400).json({ error: "invalid_request", error_description: "code_challenge required" });
       return;
     }
 
     try {
       const ip = req.ip || (req.headers["x-forwarded-for"] as string) || null;
-      const result = await validateApiKey(api_key, ip);
+      const result = await s.validateApiKey(api_key, ip);
       if (!result) {
         res.status(401).json({
           error: "invalid_token",
@@ -361,17 +491,17 @@ export function createOAuthRouter(baseUrl: string): Router {
         return;
       }
 
-      const code = createAuthCode(
+      const code = s.createAuthCode(
         client_id,
         redirect_uri,
         result.uid,
-        code_challenge || undefined,
-        code_challenge_method || undefined
+        str(code_challenge) || undefined,
+        str(code_challenge_method) || undefined
       );
 
       const redirectUrl = new URL(redirect_uri);
       redirectUrl.searchParams.set("code", code);
-      if (state) redirectUrl.searchParams.set("state", state);
+      if (str(state)) redirectUrl.searchParams.set("state", str(state));
 
       res.json({ redirect: redirectUrl.toString() });
     } catch (err: any) {
@@ -384,38 +514,55 @@ export function createOAuthRouter(baseUrl: string): Router {
 
   // Token Endpoint — supports authorization_code and refresh_token grants
   router.post("/token", async (req: Request, res: Response) => {
-    const { grant_type, code, redirect_uri, client_id, client_secret, code_verifier, refresh_token } = req.body;
+    const { grant_type, code, redirect_uri, code_verifier, refresh_token } = req.body || {};
+    const basic = basicClientCredentials(req);
+    const client_id: unknown = req.body?.client_id ?? basic.id;
+    const client_secret: unknown = req.body?.client_secret ?? basic.secret;
 
     const ip = req.ip || (req.headers["x-forwarded-for"] as string) || null;
 
     // ── Grant Type: authorization_code ──
     if (grant_type === "authorization_code") {
       // Validate auth code
-      const authCode = consumeAuthCode(code);
+      // The code is used up by this attempt whether or not the checks below pass,
+      // so a stolen code cannot be retried with different client details.
+      const authCode = typeof code === "string" ? s.consumeAuthCode(code) : undefined;
       if (!authCode) {
         res.status(400).json({ error: "invalid_grant" });
         return;
       }
 
-      // Validate client
-      const resolvedClientId = client_id || authCode.client_id;
-      const client = await getClient(resolvedClientId);
+      // The client must say who it is, and be the client the code was issued to.
+      if (typeof client_id !== "string" || !client_id) {
+        res.status(401).json({ error: "invalid_client", error_description: "client_id required" });
+        return;
+      }
+      if (client_id !== authCode.client_id) {
+        res.status(400).json({ error: "invalid_grant", error_description: "Code was issued to another client" });
+        return;
+      }
+      const resolvedClientId = client_id;
+      const client = await s.getClient(resolvedClientId);
       if (!client) {
         res.status(401).json({ error: "invalid_client" });
         return;
       }
 
-      // Validate client_secret
-      if (client_secret) {
-        const secretValid = await validateClientSecret(resolvedClientId, client_secret, ip);
+      // Confidential clients (every claude.ai registration) must prove the secret.
+      if (client.token_endpoint_auth_method !== "none") {
+        if (typeof client_secret !== "string" || !client_secret) {
+          res.status(401).json({ error: "invalid_client", error_description: "client_secret required" });
+          return;
+        }
+        const secretValid = await s.validateClientSecret(resolvedClientId, client_secret, ip);
         if (!secretValid) {
           res.status(401).json({ error: "invalid_client", error_description: "Client secret mismatch" });
           return;
         }
       }
 
-      // Validate redirect_uri matches
-      if (redirect_uri && redirect_uri !== authCode.redirect_uri) {
+      // redirect_uri is required whenever authorize had one (it always does now).
+      if (authCode.redirect_uri && redirect_uri !== authCode.redirect_uri) {
         res.status(400).json({ error: "invalid_grant", error_description: "redirect_uri mismatch" });
         return;
       }
@@ -445,8 +592,8 @@ export function createOAuthRouter(baseUrl: string): Router {
 
       // Issue access token + refresh token
       try {
-        const accessToken = await createAccessToken(resolvedClientId, authCode.firebase_uid, ip);
-        const refreshToken = await createRefreshToken(resolvedClientId, authCode.firebase_uid, ip);
+        const accessToken = await s.createAccessToken(resolvedClientId, authCode.firebase_uid, ip);
+        const refreshToken = await s.createRefreshToken(resolvedClientId, authCode.firebase_uid, ip);
         res.json({
           access_token: accessToken.access_token,
           token_type: accessToken.token_type,
@@ -468,7 +615,7 @@ export function createOAuthRouter(baseUrl: string): Router {
       }
 
       // Validate the refresh token
-      const validated = await validateRefreshToken(refresh_token, ip);
+      const validated = await s.validateRefreshToken(refresh_token, ip);
       if (!validated) {
         res.status(401).json({ error: "invalid_grant", error_description: "Invalid or expired refresh token" });
         return;
@@ -476,7 +623,7 @@ export function createOAuthRouter(baseUrl: string): Router {
 
       try {
         // Issue new access token
-        const newAccessToken = await createAccessToken(validated.clientId, validated.uid, ip);
+        const newAccessToken = await s.createAccessToken(validated.clientId, validated.uid, ip);
 
         if (validated.graceRetry) {
           // Grace period retry: the old token was already rotated within the last 60s.
@@ -491,7 +638,7 @@ export function createOAuthRouter(baseUrl: string): Router {
           });
         } else {
           // Normal flow: rotate the refresh token
-          const newRefreshToken = await rotateRefreshToken(
+          const newRefreshToken = await s.rotateRefreshToken(
             validated.tokenHash,
             validated.uid,
             validated.clientId,
