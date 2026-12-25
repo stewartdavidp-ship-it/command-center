@@ -15,12 +15,16 @@ import { registerKnowledgeTreeTools, registerKnowledgeSearchTool } from "./tools
 import { registerKnowledgeNodeTools } from "./tools/knowledge-node.js";
 import { registerSurfaceRegistryTools } from "./tools/surface-registry.js";
 import { registerSkillPrompts } from "./skills.js";
+import { guardToolPathArgs } from "./path-keys.js";
 
 export function createServer(): McpServer {
   const server = new McpServer({
     name: "cc-mcp-server",
     version: "1.0.0",
   });
+
+  // Every tool refuses an id that could reach a whole collection (B5). Must come first.
+  guardToolPathArgs(server);
 
   // Register all tools
   registerConceptTools(server);
